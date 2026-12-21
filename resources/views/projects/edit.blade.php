@@ -39,36 +39,7 @@
         'นักประชาสัมพันธ์',
         'เจ้าหน้าที่บริหารงานทั่วไป',
     ];
-    $taskDetails = [
-        'ติดต่อประสานงาน',
-        'ประชุมผู้มีส่วนได้ส่วนเสีย (Stakeholder meeting)',
-        'review literature',
-        'เขียนproposal',
-        'ดำเนินการเอกสารขอทุน/submit ทุน',
-        'พัฒนาเครื่องมือและแนวทางในการเก็บข้อมูล',
-        'ดำเนินการเอกสารขอirb/submit irb',
-        'อบรมพัฒนาศักยภาพ',
-        'เก็บข้อมูล',
-        'วิเคราะห์ข้อมูล',
-        'จัดทำรายงานความก้าวหน้า',
-        'ยืนขอขยายระยะเวลาโครงการ',
-        'เขียนเล่มรายงาน',
-        'ส่งเล่มรายงาน เเละ แก้ไขตามข้อเสนอเเนะจากผู้ให้ทุน',
-        'ส่งเล่มรายงานฉบับสมบูรณ์',
-        'สรุปงบประมาณที่ใช้จริง เเละ ปิดโครงการ',
-        'เขียนmanuscript',
-        'submit journal',
-        'เบิกเงินรางวัลตีพิมพ์/ค่าตอบแทนตีพิมพ์',
-        'นำเสนอผลงานวิจัย Oral/Poster presentation',
-        'ประชาสัมพันธ์',
-        'จัดนิทรรศการแลกเปลี่ยนเรียนรู้ (Knowledge Sharing)',
-        'จัดทำสื่อ / Communication Assets',
-        'สร้างโปรเเกรม ฐานข้อมูล เเละ โปรเเกรมที่เกี่ยวข้องกับงานวิจัย',
-        'IT and Technical support',
-        'ที่ปรึกษาโครงการ',
-        'เบิกงบประมาณทุน',
-        'พัฒนา Scientific concept note / training program',
-    ];
+    $taskDetails = \App\Models\FteRole::TASK_DETAILS;
     $piAffiliationList = \App\Models\Project::whereNotNull('pi_affiliation')
         ->whereRaw("TRIM(pi_affiliation) <> ''")
         ->selectRaw('TRIM(pi_affiliation) as pi_affiliation')
@@ -1883,7 +1854,7 @@
                                         EA101 Research Paper or Journal Article
                                     </option>
                                     <option value="EA102 Reports and White papers"
-                                        {{ $t === 'EA102 Reports and White papers' ? 'selected' : '' }}>
+                                        {{ str_starts_with($t, 'EA102') ? 'selected' : '' }}>
                                         EA102 Reports and White papers
                                     </option>
                                     <option value="EA103 Presentations in Academic Conferences"
@@ -1899,7 +1870,7 @@
                                         EA105 Inventions or Innovations (Application /Website)
                                     </option>
                                     <option value="EA106 Policy Recommendations"
-                                        {{ $t === 'EA106 Policy Recommendations' ? 'selected' : '' }}>
+                                        {{ str_starts_with($t, 'EA106') ? 'selected' : '' }}>
                                         EA106 Policy Recommendations
                                     </option>
                                     <option value="EA107 Educational Materials"

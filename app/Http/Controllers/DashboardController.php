@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\AuditLogger;
+use App\Support\OutputPublication;
 use App\Support\ResponsiveView;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -94,7 +95,7 @@ class DashboardController extends Controller
                 'progressReports',
                 'outputs' => fn($query) => $query
                     ->select($existingColumns('outputs', [
-                        'id', 'project_id', 'output_code', 'type', 'title', 'year',
+                        'id', 'project_id', 'output_code', 'type', 'title', 'year', 'project_output',
                         'journal', 'quartile', 'impact_factor', 'created_at', 'updated_at',
                     ]))
                     ->with([
@@ -149,7 +150,7 @@ class DashboardController extends Controller
                 'outputs' => fn($query) => $query
                     ->select($existingColumns('back_office_task_outputs', [
                         'id', 'task_id', 'owner_user_id', 'owner_name', 'title', 'type',
-                        'year', 'journal', 'publisher_name', 'created_at', 'updated_at',
+                        'year', 'project_output', 'journal', 'publisher_name', 'created_at', 'updated_at',
                     ]))
                     ->with([
                         'authorLinks.user',
@@ -449,6 +450,7 @@ class DashboardController extends Controller
                     'output_code' => trim((string) ($output->output_code ?? '')) ?: Output::formatOutputCode((int) $output->id),
                     'project_name' => $project->project_name_th,
                     'type' => $output->type,
+                    'is_published_paper' => OutputPublication::isPublishedPaper($output),
                     'title' => $output->title,
                     'year' => $output->year,
                     'journal' => $output->journal,
@@ -470,6 +472,7 @@ class DashboardController extends Controller
                 'code' => trim((string) ($output->output_code ?? '')) ?: ExternalOutput::formatOutputCode((int) $output->id),
                 'output_code' => trim((string) ($output->output_code ?? '')) ?: ExternalOutput::formatOutputCode((int) $output->id),
                 'type' => trim((string) ($output->type ?? '')) ?: 'ไม่ระบุประเภท',
+                'is_published_paper' => OutputPublication::isPublishedPaper($output),
                 'job_category' => trim((string) ($output->job_category ?? '')) ?: '-',
                 'title' => trim((string) ($output->title ?? '')) ?: 'ไม่ระบุชื่อผลงาน',
                 'note' => trim((string) ($output->note ?? '')),
@@ -517,6 +520,7 @@ class DashboardController extends Controller
                         'id' => $output->id,
                         'code' => 'BO-OUT-'.$output->id,
                         'type' => trim((string) ($output->type ?? '')) ?: 'ไม่ระบุประเภท',
+                        'is_published_paper' => OutputPublication::isPublishedPaper($output),
                         'title' => trim((string) ($output->title ?? '')) ?: 'ไม่ระบุชื่อผลงาน',
                         'year' => $year,
                         'journal' => trim((string) ($output->journal ?? $output->publisher_name ?? '')) ?: '-',

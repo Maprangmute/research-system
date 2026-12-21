@@ -9,6 +9,44 @@ use App\Models\ProjectLog;
 
 class FteRole extends Model
 {
+    public const PRIMARY_OUTPUT_TASKS = [
+        'EA102' => 'เขียนเล่มรายงาน',
+        'EA106' => 'เขียน Policy Brief',
+        'EA101' => 'เขียนmanuscript',
+    ];
+
+    public const TASK_DETAILS = [
+        'ติดต่อประสานงาน',
+        'ประชุมผู้มีส่วนได้ส่วนเสีย (Stakeholder meeting)',
+        'review literature',
+        'ดำเนินการเอกสารขอทุน/submit ทุน',
+        'พัฒนาเครื่องมือและแนวทางในการเก็บข้อมูล',
+        'ดำเนินการเอกสารขอirb/submit irb',
+        'อบรมพัฒนาศักยภาพ',
+        'เก็บข้อมูล',
+        'วิเคราะห์ข้อมูล',
+        'จัดทำรายงานความก้าวหน้า',
+        'ยืนขอขยายระยะเวลาโครงการ',
+        self::PRIMARY_OUTPUT_TASKS['EA102'],
+        'ส่งเล่มรายงาน เเละ แก้ไขตามข้อเสนอเเนะจากผู้ให้ทุน',
+        'ส่งเล่มรายงานฉบับสมบูรณ์',
+        'สรุปงบประมาณที่ใช้จริง เเละ ปิดโครงการ',
+        self::PRIMARY_OUTPUT_TASKS['EA101'],
+        'submit journal',
+        'เบิกเงินรางวัลตีพิมพ์/ค่าตอบแทนตีพิมพ์',
+        'นำเสนอผลงานวิจัย Oral/Poster presentation',
+        'เขียนproposal',
+        self::PRIMARY_OUTPUT_TASKS['EA106'],
+        'ประชาสัมพันธ์',
+        'จัดนิทรรศการแลกเปลี่ยนเรียนรู้ (Knowledge Sharing)',
+        'จัดทำสื่อ / Communication Assets',
+        'สร้างโปรเเกรม ฐานข้อมูล เเละ โปรเเกรมที่เกี่ยวข้องกับงานวิจัย',
+        'IT and Technical support',
+        'ที่ปรึกษาโครงการ',
+        'เบิกงบประมาณทุน',
+        'พัฒนา Scientific concept note / training program',
+    ];
+
     protected $touches = ['project'];
 
         protected $fillable = [

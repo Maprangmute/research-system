@@ -26,6 +26,13 @@
             class="inline-flex items-center rounded-xl border px-3 py-2 text-sm font-medium {{ $tabClass($isActive(['outputs.people', 'outputs.people.*'])) }}">
             Outputs รายบุคคล
         </a>
+        @if (auth()->user()?->canViewPrimaryOutputs())
+            <a href="{{ route('primary-outputs.index') }}"
+                @if ($isActive('primary-outputs.*')) aria-current="page" @endif
+                class="inline-flex items-center rounded-xl border px-3 py-2 text-sm font-medium {{ $tabClass($isActive('primary-outputs.*')) }}">
+                ติดตามผลงานหลัก
+            </a>
+        @endif
         <a href="{{ route('outputs.visualization') }}"
             class="inline-flex items-center rounded-xl border px-3 py-2 text-sm font-medium {{ $tabClass($isActive('outputs.visualization')) }}">
             Visualization

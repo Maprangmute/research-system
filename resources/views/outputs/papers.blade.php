@@ -121,7 +121,8 @@
                     <span class="page-hero__chip">EA101 Research Papers</span>
                     <h1 class="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">Research Papers and Journal Articles</h1>
                     <p class="mt-2 text-sm leading-6 text-slate-600 md:text-[15px]">
-                        ค้นหาผลงานตีพิมพ์จากชื่อบทความ, author ภาษาอังกฤษ, journal และย้อนกลับไปยัง project detail ได้ทันที
+                        แสดงเฉพาะบทความที่เผยแพร่แล้ว ค้นหาได้จากชื่อบทความ ชื่อผู้เขียน หรือวารสาร
+                        <a class="font-semibold text-indigo-700 underline" href="{{ route('outputs.index', ['type' => 'EA101', 'work_status' => 'in_progress']) }}">ดูบทความที่ยังไม่เผยแพร่</a>
                     </p>
                 </div>
             </div>

@@ -1584,21 +1584,6 @@
                     return !empty(trim($output->title ?? '')) || !empty(trim($output->type ?? ''));
                 });
 
-                // ฟังก์ชันช่วย: ฟอร์แมตวันที่ (พ.ศ.)
-                function th_date_or_raw($value)
-                {
-                    try {
-                        if (!$value) {
-                            return '-';
-                        }
-                        \Carbon\Carbon::setLocale('th');
-                        $d = \Carbon\Carbon::parse($value);
-                        return $d->translatedFormat('j F') . ' ' . ($d->year + 543);
-                    } catch (\Exception $e) {
-                        return $value ?: '-';
-                    }
-                }
-
                 function linkify_if_url($text)
                 {
                     $txt = trim($text ?? '');
@@ -1715,8 +1700,7 @@
                                                 </span>
                                             @endif
                                             <span class="text-slate-400">|</span>
-                                            <span class="text-slate-500">วันที่เผยแพร่</span>
-                                            <span class="font-medium text-slate-700">{{ th_date_or_raw($output->year) }}</span>
+                                            @include('projects.partials.output-publication', ['output' => $output])
                                         </div>
 
                                         <div class="text-sm">

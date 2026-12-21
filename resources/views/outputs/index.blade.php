@@ -737,7 +737,7 @@
                         <select name="type" data-output-live="true" class="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm">
                             <option value="">ทั้งหมด</option>
                             @foreach ($typeOptions as $type)
-                                <option value="{{ $type }}" @selected(request('type') === $type)>{{ $type }}</option>
+                                <option value="{{ $type }}" @selected(request('type') === $type || request('type') === substr($type, 0, 5))>{{ $type }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -853,6 +853,9 @@
                                     <button type="button" class="output-title-edit-btn cell-clamp-3 text-sm font-semibold leading-6" data-output-edit-url="{{ $output->edit_url ?? '' }}">
                                         {{ $output->title ?: '-' }}
                                     </button>
+                                    @if (!empty($output->publication_status))
+                                        <span class="block text-xs font-medium text-slate-600">{{ $output->publication_status }}</span>
+                                    @endif
                                     @if (!empty($output->source_badge))
                                         <span class="{{ $outputSourceBadgeClass($output->source_badge) }}">{{ $output->source_badge }}</span>
                                     @endif
@@ -940,6 +943,9 @@
                                             <button type="button" class="output-title-edit-btn cell-clamp-3 font-semibold leading-6" data-output-edit-url="{{ $output->edit_url ?? '' }}">
                                                 {{ $output->title ?: '-' }}
                                             </button>
+                                            @if (!empty($output->publication_status))
+                                                <span class="block text-xs font-medium text-slate-600">{{ $output->publication_status }}</span>
+                                            @endif
                                             @if (!empty($output->source_badge))
                                                 <span class="{{ $outputSourceBadgeClass($output->source_badge) }}">{{ $output->source_badge }}</span>
                                             @endif
@@ -1037,7 +1043,7 @@
                         <select name="type" data-output-live="true" class="mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm">
                             <option value="">ทั้งหมด</option>
                             @foreach ($typeOptions as $type)
-                                <option value="{{ $type }}" @selected(request('type') === $type)>{{ $type }}</option>
+                                <option value="{{ $type }}" @selected(request('type') === $type || request('type') === substr($type, 0, 5))>{{ $type }}</option>
                             @endforeach
                         </select>
                     </label>

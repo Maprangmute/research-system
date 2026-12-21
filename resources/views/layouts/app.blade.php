@@ -16,6 +16,7 @@
         request()->routeIs('back_office.index') => 'ภารกิจ',
         request()->routeIs('back_office.*') => 'ภารกิจ',
         request()->routeIs('outputs.index') => 'ภาพรวมผลงาน',
+        request()->routeIs('primary-outputs.*') => 'ติดตามผลงานหลัก',
         request()->routeIs('outputs.people*') => 'ผลงานรายบุคคล',
         request()->routeIs('outputs.papers') => 'บทความวิจัย',
         request()->routeIs('outputs.presentations') => 'งานนำเสนอ',
@@ -313,6 +314,7 @@
 @php
     $isModalView = request()->boolean('modal');
     $authUser = Auth::user();
+    $primaryOutputsRoute = $authUser?->canViewPrimaryOutputs() ? route('primary-outputs.index') : null;
     $personalOutputsRoute = null;
     $personalFteRoute = null;
     $shouldUsePersonalFteOnly = false;
@@ -529,6 +531,12 @@
 
             .mobile-nav-links a:hover {
                 background: #f1f5f9;
+            }
+
+            #main-nav a[aria-current="page"] {
+                background: #fffbeb;
+                color: #92400e;
+                font-weight: 600;
             }
 
             .mobile-nav-section {
@@ -1058,6 +1066,13 @@
                                         Outputs รายบุคคล
                                     </a>
                                 @endif
+                                @if ($primaryOutputsRoute)
+                                    <a href="{{ $primaryOutputsRoute }}"
+                                        @if (request()->routeIs('primary-outputs.*')) aria-current="page" @endif
+                                        class="block px-4 py-3 text-sm text-slate-700 hover:bg-slate-100">
+                                        ติดตามผลงานหลัก
+                                    </a>
+                                @endif
                                 <a href="{{ route('outputs.papers') }}"
                                     class="block px-4 py-3 text-sm text-slate-700 hover:bg-slate-100">
                                     Research Papers
@@ -1238,6 +1253,10 @@
                                 @if ($personalOutputsRoute)
                                     <a href="{{ $personalOutputsRoute }}">Outputs รายบุคคล</a>
                                 @endif
+                                @if ($primaryOutputsRoute)
+                                    <a href="{{ $primaryOutputsRoute }}"
+                                        @if (request()->routeIs('primary-outputs.*')) aria-current="page" @endif>ติดตามผลงานหลัก</a>
+                                @endif
                                 <a href="{{ route('outputs.papers') }}">Research Papers</a>
                                 <a href="{{ route('outputs.presentations') }}">Presentations</a>
                                 <a href="{{ route('outputs.textbooks') }}">Textbook / Book chapter</a>
@@ -1317,6 +1336,7 @@
 
     @php
         $hideAiChatOnPage = $isModalView
+            || request()->routeIs('primary-outputs.*')
             || request()->routeIs('projects.create')
             || request()->routeIs('projects.edit')
             || request()->routeIs('back_office.*');

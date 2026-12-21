@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Output;
+use App\Support\OutputPublication;
+use App\Support\PrimaryOutputDate;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -357,39 +360,29 @@ class AiDashboardController extends Controller
         $pubPerYear = [];
         $authorRoleCounts = []; // first/co/corresponding
         if (Schema::hasTable('outputs')) {
-            $outYearExpr = Schema::hasColumn('outputs','year')
-                ? "outputs.year"
-                : (Schema::hasColumn('outputs','published_at') ? "YEAR(outputs.published_at)" : "YEAR(outputs.created_at)");
-
-            $outYears = DB::table('outputs')
-                ->selectRaw("DISTINCT {$outYearExpr} as y")
-                ->whereNotNull(DB::raw($outYearExpr))
-                ->orderBy('y','asc')
-                ->limit(30)
-                ->pluck('y')
-                ->filter()
-                ->map(fn($y)=>(int)$y)
-                ->values()
-                ->all();
-
-            foreach ($outYears as $y) {
-                $outputsPerYear[$y] = (int) DB::table('outputs')->whereRaw("{$outYearExpr} = ?", [$y])->count();
-
-                // publication = type contains 'publication' OR 'journal' OR 'paper'
-                if (Schema::hasColumn('outputs','type')) {
-                    $pubPerYear[$y] = (int) DB::table('outputs')
-                        ->whereRaw("{$outYearExpr} = ?", [$y])
-                        ->where(function($q){
-                            $q->where('type','like','%publication%')
-                              ->orWhere('type','like','%journal%')
-                              ->orWhere('type','like','%paper%')
-                              ->orWhere('type','like','%ตีพิมพ์%');
-                        })
-                        ->count();
-                } else {
-                    $pubPerYear[$y] = 0;
+            $columns = Schema::getColumnListing('outputs');
+            $dateColumn = in_array('year', $columns) ? 'year' : (in_array('published_at', $columns) ? 'published_at' : 'created_at');
+            $fields = array_intersect(['type', 'title', 'project_output', $dateColumn], $columns);
+            foreach (Output::query()->select($fields)->cursor() as $output) {
+                $raw = trim((string) $output->getRawOriginal($dateColumn));
+                $year = PrimaryOutputDate::parse($raw)?->year;
+                if (! $year && preg_match('/^\d{4}$/', $raw)) {
+                    $year = (int) $raw > 2400 ? (int) $raw - 543 : (int) $raw;
+                }
+                if (! $year) {
+                    continue;
+                }
+                $outputsPerYear[$year] = ($outputsPerYear[$year] ?? 0) + 1;
+                $pubPerYear[$year] ??= 0;
+                if ($dateColumn === 'published_at') {
+                    $output->year = $raw;
+                }
+                if (OutputPublication::isPublishedPaper($output)) {
+                    $pubPerYear[$year]++;
                 }
             }
+            ksort($outputsPerYear);
+            ksort($pubPerYear);
 
             // authorship roles (ถ้ามี outputs_authors table: output_id, role)
             if (Schema::hasTable('output_authors')) {

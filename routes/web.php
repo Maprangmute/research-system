@@ -10,6 +10,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\TaskLinkController;
 use App\Http\Controllers\AiDashboardController;
 use App\Http\Controllers\OutputController;
+use App\Http\Controllers\PrimaryOutputController;
 use App\Http\Controllers\BackOfficeController;
 use App\Http\Controllers\UserActivityLogController;
 use App\Http\Controllers\TermsAcceptanceController;
@@ -233,6 +234,7 @@ Route::middleware(['auth'])->prefix('rm')->group(function () {
     Route::get('/fte/{person}/pdf', [FteController::class, 'exportPdf'])->name('fte.pdf');
     Route::get('/fte/{person}/word', [FteController::class, 'exportWord'])->name('fte.word');
     Route::get('/outputs', [OutputController::class, 'index'])->name('outputs.index');
+    Route::get('/outputs/primary', [PrimaryOutputController::class, 'index'])->name('primary-outputs.index');
     Route::get('/outputs/items/{source}/{id}/edit', [OutputController::class, 'editOutputItem'])->name('outputs.items.edit');
     Route::put('/outputs/items/{source}/{id}', [OutputController::class, 'updateOutputItem'])->name('outputs.items.update');
     Route::get('/outputs/pdf', [OutputController::class, 'outputsPdf'])->name('outputs.pdf');

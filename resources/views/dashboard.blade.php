@@ -4062,7 +4062,7 @@
                     return {
                         title: `Publication ปี ${yearLabel}`,
                         projects: projectsFromOutputsScoped(o => {
-                            if (!isPublicationType(o.type)) return false;
+                            if (!o.is_published_paper) return false;
                             const ce = normalizeYear(o.year);
                             const be = ce ? toBE(ce) : 'ไม่ทราบปี';
                             return String(be) === yearLabel;
@@ -4193,7 +4193,7 @@
                     const role = roleMap[datasetLabel] || String(datasetLabel || '').toLowerCase();
                     const name = String(label || '').trim();
                     const list = projectsFromOutputsScoped(o => {
-                        if (!isPublicationType(o.type)) return false;
+                        if (!o.is_published_paper) return false;
                         const y = normalizeYear(o.year);
                         if (!y || String(y) !== String(yearCEValue)) return false;
                         const authors = (Array.isArray(o.authors) ? o.authors : []).filter(isUnitAuthor);
@@ -4918,7 +4918,7 @@
 
             /* ---------- 5) Publication per Year ---------- */
             (function() {
-                const pubs = outputs.filter(o => (o.type || '').toLowerCase().includes('pub'));
+                const pubs = outputs.filter(o => o.is_published_paper);
                 const byYear = {};
                 pubs.forEach(o => {
                     const y = outputYear(o);
@@ -7156,12 +7156,6 @@
             const ROLES = ['first', 'co', 'corresponding'];
             const isUnitAuthor = (author) => author?.is_unit_user === true;
 
-            function isPublicationType(t = '') {
-                const s = String(t ?? '').toLowerCase();
-                return s.startsWith('ea101') || s.includes('research paper') ||
-                    s.includes('journal article') || s.includes('publication') || s.includes('pub');
-            }
-
             /* ========= Plugins: data label นอกแท่ง ========= */
             // 1) แนวตั้ง: label เหนือหัวแท่ง (อยู่นอกแท่ง) + กันตกขอบบน
             const labelOutsideTop = {
@@ -7249,7 +7243,7 @@
             /* ========= 1) Publication รายปี (แท่งแนวตั้ง + label นอกแท่ง) ========= */
             (function() {
                 const outputs = Array.isArray(window.outputs) ? window.outputs : [];
-                const pubs = outputs.filter(o => isPublicationType(o.type));
+                const pubs = outputs.filter(o => o.is_published_paper);
 
                 const byYearCE = {};
                 pubs.forEach(o => {
@@ -7334,7 +7328,7 @@
                 const authorRoleByYear = {};
                 const yearSetCE = new Set();
 
-                outputs.filter(o => isPublicationType(o.type)).forEach(o => {
+                outputs.filter(o => o.is_published_paper).forEach(o => {
                     const y = normalizeYear(o.year);
                     if (!y) return;
                     yearSetCE.add(y);
@@ -9197,7 +9191,7 @@
                     const canvas = document.getElementById('chartPublicationPerYear');
                     if (!canvas) return;
 
-                    const publicationRows = getRelatedOutputs(rows).filter((item) => isPublicationType(item.type));
+                    const publicationRows = getRelatedOutputs(rows).filter((item) => item.is_published_paper);
                     const byYearCE = {};
                     publicationRows.forEach((item) => {
                         const year = normalizeYear(item.year) || 'ไม่ทราบปี';
@@ -9298,7 +9292,7 @@
                         board.innerHTML = `<div class="dashboard-author-empty">${escapeHtml(message)}</div>`;
                     };
 
-                    const publicationRows = getRelatedOutputs(rows).filter((item) => isPublicationType(item.type));
+                    const publicationRows = getRelatedOutputs(rows).filter((item) => item.is_published_paper);
                     const authorRoleByYear = {};
                     const yearSetCE = new Set();
 

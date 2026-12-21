@@ -3,6 +3,8 @@
 @section('content')
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @php
+        use App\Support\ProjectBadge;
+
         $activeFilterCount = collect(request()->query())
             ->reject(fn($value, $key) => in_array($key, ['page', 'sort', 'dir', 'view'], true))
             ->filter(fn($value) => filled($value))
@@ -466,37 +468,6 @@
 
         {{-- Helpers: sort + color badge --}}
         @php
-            // แผนที่สี badge ตามประเภท (ถ้าไม่พบ ใช้สีกลาง)
-            function type_badge_classes($type)
-            {
-                $label = trim((string) $type);
-                if ($label === '') {
-                    return 'bg-slate-200 text-slate-800 border border-slate-300';
-                }
-
-                $palette = [
-                    ['bg' => 'bg-rose-100', 'text' => 'text-rose-800', 'border' => 'border-rose-200'],
-                    ['bg' => 'bg-orange-100', 'text' => 'text-orange-800', 'border' => 'border-orange-200'],
-                    ['bg' => 'bg-amber-100', 'text' => 'text-amber-800', 'border' => 'border-amber-200'],
-                    ['bg' => 'bg-lime-100', 'text' => 'text-lime-800', 'border' => 'border-lime-200'],
-                    ['bg' => 'bg-emerald-100', 'text' => 'text-emerald-800', 'border' => 'border-emerald-200'],
-                    ['bg' => 'bg-teal-100', 'text' => 'text-teal-800', 'border' => 'border-teal-200'],
-                    ['bg' => 'bg-cyan-100', 'text' => 'text-cyan-800', 'border' => 'border-cyan-200'],
-                    ['bg' => 'bg-sky-100', 'text' => 'text-sky-800', 'border' => 'border-sky-200'],
-                    ['bg' => 'bg-blue-100', 'text' => 'text-blue-800', 'border' => 'border-blue-200'],
-                    ['bg' => 'bg-indigo-100', 'text' => 'text-indigo-800', 'border' => 'border-indigo-200'],
-                    ['bg' => 'bg-violet-100', 'text' => 'text-violet-800', 'border' => 'border-violet-200'],
-                    ['bg' => 'bg-fuchsia-100', 'text' => 'text-fuchsia-800', 'border' => 'border-fuchsia-200'],
-                    ['bg' => 'bg-pink-100', 'text' => 'text-pink-800', 'border' => 'border-pink-200'],
-                ];
-
-                $normalized = mb_strtolower($label, 'UTF-8');
-                $hash = hexdec(substr(md5($normalized), 0, 8));
-                $tone = $palette[$hash % count($palette)];
-
-                return "{$tone['bg']} {$tone['text']} border {$tone['border']}";
-            }
-
             function funding_badge_classes($fundingType)
             {
                 $t = trim(mb_strtolower((string) $fundingType, 'UTF-8'));
@@ -510,33 +481,6 @@
                     return 'bg-sky-100 text-sky-800';
                 }
                 if (str_contains($t, 'ร่วม') || str_contains($t, 'co-') || str_contains($t, 'collab')) {
-                    return 'bg-amber-100 text-amber-800';
-                }
-                return 'bg-slate-100 text-slate-700';
-            }
-
-            function project_status_badge_classes($status)
-            {
-                $s = trim(mb_strtolower((string) $status, 'UTF-8'));
-                if ($s === '') {
-                    return 'bg-slate-100 text-slate-700';
-                }
-                if (str_contains($s, 'ยกเลิก')) {
-                    return 'bg-rose-100 text-rose-800';
-                }
-                if (str_contains($s, 'ปิดโปรเจค') || str_contains($s, 'เสร็จ')) {
-                    return 'bg-emerald-100 text-emerald-800';
-                }
-                if (str_contains($s, 'เขียนรายงาน') || str_contains($s, 'publication')) {
-                    return 'bg-indigo-100 text-indigo-800';
-                }
-                if (str_contains($s, 'วิเคราะห์')) {
-                    return 'bg-violet-100 text-violet-800';
-                }
-                if (str_contains($s, 'เก็บข้อมูล')) {
-                    return 'bg-sky-100 text-sky-800';
-                }
-                if (str_contains($s, 'plan') || str_contains($s, 'เริ่มต้น') || str_contains($s, 'submit irb')) {
                     return 'bg-amber-100 text-amber-800';
                 }
                 return 'bg-slate-100 text-slate-700';
@@ -656,7 +600,7 @@
                         </div>
                         <div class="text-xs text-slate-500">ประเภทโครงการ</div>
                         <div class="text-sm leading-snug lux-clamp-2">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium {{ type_badge_classes($project->project_type) }}">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium {{ ProjectBadge::type($project->project_type) }}">
                                 {{ $project->project_type ?: '-' }}
                             </span>
                         </div>
@@ -676,7 +620,7 @@
                                 $projectStatus = trim((string) ($project->planning_status ?? ''));
                             @endphp
                             <span
-                                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold {{ project_status_badge_classes($projectStatus) }}">
+                                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold {{ ProjectBadge::stage($projectStatus, true) }}">
                                 {{ $projectStatus !== '' ? $projectStatus : 'ยังไม่ได้ระบุ' }}
                             </span>
                         </div>

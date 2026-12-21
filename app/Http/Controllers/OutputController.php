@@ -23,7 +23,9 @@ use App\Models\OutputConferencePresenter;
 use App\Models\OutputLinkPreview;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\PrimaryOutputProgress;
 use App\Support\AuditLogger;
+use App\Support\OutputPublication;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Database\Eloquent\Builder;
@@ -1857,11 +1859,19 @@ class OutputController extends Controller
             ];
         };
 
+        $statusFields = static function ($output, ?int $yearBe): array {
+            $publication = PrimaryOutputProgress::code($output->type) ? OutputPublication::forOutput($output) : null;
+
+            return [
+                'work_status' => ($publication['published'] ?? $yearBe) ? 'completed' : 'in_progress',
+                'publication_status' => $publication['status'] ?? null,
+            ];
+        };
+
         $items = collect();
 
         foreach ($projectOutputs as $output) {
             $yearBe = $normalizeYear($output->year ?? '');
-            $workStatus = $yearBe ? 'completed' : 'in_progress';
             $typeCode = $extractTypeCode($output->type) ?? '-';
             $typeLabel = $typeLabelByCode[$typeCode] ?? (trim((string) ($output->type ?? '')) ?: $typeCode);
             $awardees = $typeCode === 'EA118'
@@ -1905,7 +1915,7 @@ class OutputController extends Controller
                 'title' => $output->title ?: '-',
                 'type' => $typeLabel,
                 'year_be' => $yearBe,
-                'work_status' => $workStatus,
+                ...$statusFields($output, $yearBe),
                 'source_reference_id' => trim((string) ($output->project?->project_code ?? '')) ?: null,
                 'source_reference_name' => trim((string) ($output->project?->project_name_th ?? '')) ?: null,
                 'project_code' => $output->project?->project_code,
@@ -1933,7 +1943,6 @@ class OutputController extends Controller
             if ($yearFilterBe && $yearBe !== $yearFilterBe) {
                 continue;
             }
-            $workStatus = $yearBe ? 'completed' : 'in_progress';
             $typeCode = $extractTypeCode($output->type) ?? '-';
             $typeLabel = $typeLabelByCode[$typeCode] ?? (trim((string) ($output->type ?? '')) ?: $typeCode);
             $conference = collect($output->conferences ?? [])->first();
@@ -1966,7 +1975,7 @@ class OutputController extends Controller
                 'title' => $output->title ?: '-',
                 'type' => $typeLabel,
                 'year_be' => $yearBe,
-                'work_status' => $workStatus,
+                ...$statusFields($output, $yearBe),
                 'source_reference_id' => trim((string) ($output->task?->backoffice_id ?? ''))
                     ?: ($output->task ? BackOfficeTask::formatBackOfficeId((int) $output->task->id) : null),
                 'source_reference_name' => trim((string) ($output->task?->title ?? '')) ?: 'Mission',
@@ -1990,7 +1999,6 @@ class OutputController extends Controller
             if ($yearFilterBe && $yearBe !== $yearFilterBe) {
                 continue;
             }
-            $workStatus = $yearBe ? 'completed' : 'in_progress';
             $typeCode = $extractTypeCode($output->type) ?? '-';
             $typeLabel = $typeLabelByCode[$typeCode] ?? (trim((string) ($output->type ?? '')) ?: $typeCode);
             $referenceLabel = trim((string) ($output->job_category ?? '')) ?: 'ผลงานภายนอก';
@@ -2036,7 +2044,7 @@ class OutputController extends Controller
                 'title' => $output->title ?: '-',
                 'type' => $typeLabel,
                 'year_be' => $yearBe,
-                'work_status' => $workStatus,
+                ...$statusFields($output, $yearBe),
                 'source_reference_id' => trim((string) ($output->output_code ?? ''))
                     ?: ExternalOutput::formatOutputCode((int) $output->id),
                 'source_reference_name' => $referenceLabel,
@@ -2298,6 +2306,7 @@ class OutputController extends Controller
                     'id' => $output->id,
                     'source' => 'project',
                     'source_label' => $sourceLabelMap['project'],
+                    'is_published_paper' => OutputPublication::isPublishedPaper($output),
                     'project_id' => $output->project?->id,
                     'project_name' => trim((string) ($output->project?->project_name_th ?? '')),
                     'project_type' => trim((string) ($output->project?->project_type ?? '')),
@@ -2373,6 +2382,7 @@ class OutputController extends Controller
                     'id' => $output->id,
                     'source' => 'back_office',
                     'source_label' => $sourceLabelMap['back_office'],
+                    'is_published_paper' => OutputPublication::isPublishedPaper($output),
                     'project_id' => null,
                     'project_name' => '',
                     'project_type' => '',
@@ -2452,6 +2462,7 @@ class OutputController extends Controller
                     'id' => $output->id,
                     'source' => 'external',
                     'source_label' => $sourceLabelMap['external'],
+                    'is_published_paper' => OutputPublication::isPublishedPaper($output),
                     'project_id' => null,
                     'project_name' => '',
                     'project_type' => '',
@@ -2697,7 +2708,7 @@ class OutputController extends Controller
         $yearOptions = $rows->pluck('year_be')->filter(fn ($year) => is_numeric($year))->map(fn ($year) => (int) $year)->unique()->sortDesc()->values();
         $typeOptions = $rows->pluck('type_code')->filter()->map(fn ($type) => strtoupper((string) $type))->unique()->sort()->values();
 
-        $paperRows = $filtered->where('type_code', 'EA101')->values();
+        $paperRows = $filtered->where('is_published_paper', true)->values();
         $presentationRows = $filtered->where('type_code', 'EA103')->values();
         $textbookRows = $filtered->where('type_code', 'EA119')->values();
         $communicationFeatureRows = $filtered
@@ -6182,6 +6193,7 @@ class OutputController extends Controller
                 'label' => 'Communication & Public Relations',
                 'tone' => 'communication',
                 'items' => [
+                    ['key' => 'policy_brief', 'label' => 'เขียน Policy Brief', 'keywords' => ['policy brief']],
                     ['key' => 'public_relations', 'label' => 'ประชาสัมพันธ์', 'keywords' => ['ประชาสัมพันธ์', 'pr']],
                     ['key' => 'communication_assets', 'label' => 'จัดทำสื่อ / Communication Assets', 'keywords' => ['communication assets', 'จัดทำสื่อ', 'สื่อ']],
                     ['key' => 'communication_work', 'label' => 'งานด้านการสื่อสาร และประชาสัมพันธ์', 'keywords' => ['การสื่อสาร', 'สื่อสาร']],
@@ -7177,6 +7189,7 @@ class OutputController extends Controller
         return 'outputs_visualization:rendered:' . md5(json_encode([
             'user_id' => (int) ($user?->id ?? 0),
             'is_admin_like' => (bool) ($user?->isAdminLike() ?? false),
+            'can_view_primary_outputs' => (bool) $user?->canViewPrimaryOutputs(),
             'query' => $query,
             'version' => $this->visualizationDataVersion(),
             'view_version' => $this->visualizationViewVersion(),
@@ -7297,6 +7310,7 @@ class OutputController extends Controller
     {
         $paths = [
             resource_path('views/outputs/visualization.blade.php'),
+            app_path('Support/OutputPublication.php'),
             __FILE__,
         ];
 
@@ -8985,6 +8999,7 @@ class OutputController extends Controller
 
         $projectPapers = $baseQuery->get()
             ->toBase()
+            ->filter(fn (Output $output) => OutputPublication::isPublishedPaper($output))
             ->filter(function (Output $output) use ($role, $authorFilter) {
                 if ($authorFilter === '' && $role === '') {
                     return true;
@@ -9045,6 +9060,7 @@ class OutputController extends Controller
 
         $backOfficePapers = $backOfficeQuery->get()
             ->toBase()
+            ->filter(fn (BackOfficeTaskOutput $output) => OutputPublication::isPublishedPaper($output))
             ->filter(function (BackOfficeTaskOutput $output) use ($search, $searchPeople, $role, $authorFilter) {
                 $authors = collect($output->resolvedAuthors())
                     ->map(function ($author) {
@@ -9158,6 +9174,7 @@ class OutputController extends Controller
 
         $externalPapers = $externalQuery->get()
             ->toBase()
+            ->filter(fn (ExternalOutput $output) => OutputPublication::isPublishedPaper($output))
             ->filter(function (ExternalOutput $output) use ($search, $searchPeople, $role, $authorFilter) {
                 if ($searchPeople->isEmpty() && $search !== '') {
                     $haystack = mb_strtolower(implode(' ', array_filter([

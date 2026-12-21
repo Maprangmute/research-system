@@ -3249,7 +3249,6 @@
             };
             const yearLabel = (p) => normalizeYearLabel(p.start_year);
             const outputYear = (o) => normalizeYearLabel(o.year ?? o.publish_year ?? o.export_year ?? o.publish_date ?? o.date ?? o.created_at);
-            const isPublication = (type) => /paper|journal|publication|article|EA101/i.test(text(type));
             const outputTypeLabel = (type) => {
                 const raw = text(type, 'ไม่ระบุประเภท');
                 if (/^EA101\b/i.test(raw) || raw === 'EA101') return 'EA101 Research Paper or Journal Article';
@@ -3478,7 +3477,7 @@
             }
 
             function authorPublicationOutputs(rows = filteredRows()) {
-                return combinedOutputRecords(rows).filter((o) => isPublication(o.type));
+                return combinedOutputRecords(rows).filter((o) => o.is_published_paper);
             }
 
             function groupSum(items, keyFn, valueFn = () => 1) {
@@ -4041,7 +4040,7 @@
                 }
                 if (chartId === 'chartOutputType' || chartId === 'chartOutputStacked' || chartId === 'chartPublicationYear') {
                     const outputs = context.outputs || [];
-                    const publicationCount = outputs.filter((o) => isPublication(o.type)).length;
+                    const publicationCount = outputs.filter((o) => o.is_published_paper).length;
                     return [
                         ['กราฟที่เลือก', context.focus || '-'],
                         ['Output records', fmt.format(outputs.length)],
@@ -4527,7 +4526,7 @@
                         ? outputs.filter((o) => outputTypeLabel(o.type) === label)
                         : (id === 'chartOutputStacked'
                             ? outputs.filter((o) => outputYear(o) === label && outputTypeLabel(o.type) === dataset)
-                            : outputs.filter((o) => outputYear(o) === label && isPublication(o.type)));
+                            : outputs.filter((o) => outputYear(o) === label && o.is_published_paper));
                     title = id === 'chartOutputType' ? `Output: ${label}` : (id === 'chartOutputStacked' ? `${dataset} ปี ${label}` : `Publication ปี ${label}`);
                     context.focus = id === 'chartOutputStacked' ? `${dataset} / ${label}` : label;
                     context.outputs = selected;

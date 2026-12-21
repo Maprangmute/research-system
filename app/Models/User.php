@@ -500,6 +500,11 @@ class User extends Authenticatable
         return $this->role === self::ROLE_HR;
     }
 
+    public function canViewPrimaryOutputs(): bool
+    {
+        return ! $this->isResigned();
+    }
+
     public function canViewLogs(): bool
     {
         return in_array($this->role, self::LOG_ACCESS_ROLES, true);

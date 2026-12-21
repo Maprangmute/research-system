@@ -397,6 +397,7 @@ class ExportFteSkillRawData extends Command
                 'label' => 'Communication & Public Relations',
                 'tone' => 'communication',
                 'items' => [
+                    ['key' => 'policy_brief', 'label' => 'เขียน Policy Brief', 'keywords' => ['policy brief']],
                     ['key' => 'public_relations', 'label' => 'ประชาสัมพันธ์', 'keywords' => ['ประชาสัมพันธ์', 'pr']],
                     ['key' => 'communication_assets', 'label' => 'จัดทำสื่อ / Communication Assets', 'keywords' => ['communication assets', 'จัดทำสื่อ', 'สื่อ']],
                     ['key' => 'communication_work', 'label' => 'งานด้านการสื่อสาร และประชาสัมพันธ์', 'keywords' => ['การสื่อสาร', 'สื่อสาร']],
