@@ -13,6 +13,7 @@
         'year' => ['ปีโครงการ', 'ทุกปี', $years->combine($years)],
         'end_year' => ['ปีสิ้นสุดตามสัญญา', 'ทุกปี', $endYears->combine($endYears)],
         'pi' => ['หัวหน้าโครงการ', 'ทุกคน', $leaders->combine($leaders)],
+        'task' => ['รายละเอียดภารกิจ', 'ทุกภารกิจ', $taskOptions],
         'person' => ['ผู้มีส่วนร่วมในการทำงาน', 'ทุกคน', $people->combine($people)],
         'status' => ['ภาพรวมผลงานต่อโครงการ', 'ทุกสถานะ', $statuses, $counts],
     ];
@@ -23,17 +24,17 @@
         <label>ค้นหา
             <span class="po-search">
                 <svg aria-hidden="true"><use href="#po-search"/></svg>
-                <input type="search" name="q" maxlength="200" placeholder="รหัส ชื่อโครงการ หรือชื่อคน" value="{{ $filters['q'] ?? '' }}">
+                <input type="search" name="q" maxlength="200" placeholder="รหัส โครงการ คน หรือภารกิจ" value="{{ $filters['q'] ?? '' }}">
             </span>
         </label>
         <div class="po-type-field">
             <span id="po-type-label">ประเภทผลงาน</span>
             <details class="po-types">
                 <summary aria-labelledby="po-type-label po-type-value">
-                    <span id="po-type-value">{{ match (count($selectedTypes)) {
-                        1 => reset($selectedTypes),
+                    <span id="po-type-value">{{ match (count($dropdownTypes)) {
+                        1 => reset($dropdownTypes),
                         count($types) => 'ทุกประเภท',
-                        default => implode(', ', array_keys($selectedTypes)),
+                        default => implode(', ', array_keys($dropdownTypes)),
                     } }}</span>
                     <svg aria-hidden="true"><use href="#po-arrow"/></svg>
                 </summary>

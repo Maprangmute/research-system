@@ -24,12 +24,13 @@
                 $cancelled = $row['status'] === 'cancelled';
             @endphp
             <tbody>
-                @foreach ($row['steps'] as $code => $step)
+                @foreach ($row['steps'] as $taskKey => $step)
                     @php
-                        $highlight = count($row['matches']) < count($row['steps']) && in_array($code, $row['matches'], true);
+                        $code = $step['code'];
+                        $highlight = count($row['matches']) < count($row['steps']) && in_array($taskKey, $row['matches'], true);
                         $state = $step['state'];
                     @endphp
-                    <tr @class(['po-match' => $highlight])>
+                    <tr data-task="{{ $taskKey }}" @class(['po-match' => $highlight])>
                         @if ($loop->first)
                             <th class="po-project" scope="rowgroup" rowspan="{{ count($row['steps']) }}">
                                 <div class="po-project-top">
@@ -95,15 +96,15 @@
                                 </div>
                             @endforelse
                         </td>
-                        <td class="po-output po-{{ $state }}">
-                            <div @class(['po-state', 'po-'.$step['stage'] => $step['stage'] !== null])>
-                                <svg aria-hidden="true"><use href="#po-{{ $step['stage'] ? 'clock' : $icons[$state] }}"/></svg>
+                        <td @class(['po-output', $step['notDue'] ? 'po-not-due' : 'po-'.$state, 'po-alert' => $step['alert']])>
+                            <div @class(['po-state', 'po-'.$step['stage'] => $step['stage'] !== null && !$step['alert']])>
+                                <svg aria-hidden="true"><use href="#po-{{ $step['alert'] ? 'alert' : ($step['stage'] || $step['notDue'] ? 'clock' : $icons[$state]) }}"/></svg>
                                 {{ $step['status'] }}
                             </div>
                             @if ($step['date'])
                                 <small>{{ PrimaryOutputDate::format($step['date']) }}</small>
-                            @elseif ($state === 'overdue')
-                                <small>เกินกำหนด {{ number_format((int) $step['due']->diffInDays($today)) }} วัน</small>
+                            @elseif ($step['timing'])
+                                <small class="po-timing">{{ $step['timing'] }}</small>
                             @elseif ($state === 'soon' || ($state === 'active' && $step['due']))
                                 <small>กำหนด {{ PrimaryOutputDate::format($step['due']) }}</small>
                             @elseif ($state === 'incomplete')

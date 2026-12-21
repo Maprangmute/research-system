@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\FteRole;
 use App\Models\Project;
 use App\Services\PrimaryOutputProgress;
 use App\Support\OutputPublication;
@@ -27,6 +28,7 @@ class PrimaryOutputController extends Controller
         $statuses = PrimaryOutputProgress::STATUSES;
         $phases = PrimaryOutputProgress::PROJECT_PHASES;
         $workFilters = PrimaryOutputProgress::WORK_FILTERS;
+        $taskOptions = PrimaryOutputProgress::taskOptions();
         $selfOnly = $user->mustLimitFteToSelf();
         $filters = $request->validate([
             // Ignore the retired shortcut in bookmarked URLs while keeping their other filters.
@@ -39,6 +41,7 @@ class PrimaryOutputController extends Controller
             'stage' => ['nullable', 'string', 'max:255'],
             'pi' => ['nullable', 'string', 'max:255'],
             'person' => ['nullable', 'string', 'max:255'],
+            'task' => ['nullable', Rule::in(array_keys($taskOptions))],
             'status' => ['nullable', Rule::in(array_keys($statuses))],
             'code' => is_array($request->input('code'))
                 ? ['array', 'list', 'min:1', 'max:'.count($types)]
@@ -52,9 +55,13 @@ class PrimaryOutputController extends Controller
         if (! isset($filters['code']) && is_string($legacyCode) && isset($types[$legacyCode])) {
             $filters['code'] = $legacyCode;
         }
-        $selectedTypes = isset($filters['code'])
+        $dropdownTypes = isset($filters['code'])
             ? array_intersect_key($types, array_flip((array) $filters['code']))
             : $types;
+        $taskFilter = $filters['task'] ?? null;
+        $selectedTypes = $taskFilter
+            ? array_filter($dropdownTypes, fn ($code) => isset(FteRole::PRIMARY_OUTPUT_TASKS[$code][$taskFilter]), ARRAY_FILTER_USE_KEY)
+            : $dropdownTypes;
 
         // Match the project list's visibility before deriving filter options and counts.
         $query = Project::query();
@@ -80,20 +87,20 @@ class PrimaryOutputController extends Controller
                 ->whereNotNull('task_detail')
                 ->when($selfOnly, fn ($roles) => $roles->whereRaw('TRIM(name) = ?', [$user->full_name]))
                 ->orderBy('id'),
-        ])->get()->map(function (Project $project) use ($selfOnly, $user, $progress, $today, $selectedTypes) {
+        ])->get()->map(function (Project $project) use ($selfOnly, $user, $progress, $today, $selectedTypes, $taskFilter) {
             if ($selfOnly) {
                 $project->setRelation('fteRoles', $project->fteRoles->filter(
                     fn ($role) => trim((string) $role->name) === $user->full_name
                 ));
             }
 
-            return $progress->summarize($project, $today, $selectedTypes);
+            return $progress->summarize($project, $today, $selectedTypes, $taskFilter);
         });
 
         $options = $request->ajax() ? [] : $this->filterOptions($rows);
         $rows = $rows->map(function ($row) use ($filters) {
             $row['matches'] = $this->matchingTasks($row, $filters);
-            $row['awaitingOutput'] = collect($row['matches'])->contains(fn ($code) => $row['steps'][$code]['unrecorded']);
+            $row['awaitingOutput'] = collect($row['matches'])->contains(fn ($key) => $row['steps'][$key]['unrecorded']);
 
             return $row;
         })->filter(fn ($row) => ! empty($row['matches']));
@@ -122,7 +129,7 @@ class PrimaryOutputController extends Controller
 
         $data = compact(
             'projects', 'filters', 'counts', 'phaseCounts', 'phases', 'types', 'statuses', 'today',
-            'workFilters', 'selfOnly', 'selectedTypes', 'publishedCount'
+            'workFilters', 'taskOptions', 'selfOnly', 'dropdownTypes', 'selectedTypes', 'publishedCount'
         );
         if ($request->ajax()) {
             return response()->json([
@@ -144,7 +151,8 @@ class PrimaryOutputController extends Controller
         $stages = $choices('project.planning_status');
         $leaders = $choices('project.pi_name');
         $projectTypes = $choices('project.project_type')->unique(fn ($type) => Str::lower($type))->values();
-        $people = $rows->pluck('allSteps')->flatten(1)->pluck('people')->flatten(1)->pluck('name')->unique()->sort()->values();
+        $people = $rows->pluck('allSteps')->flatten(1)->pluck('tasks')->flatten(1)
+            ->pluck('people')->flatten(1)->pluck('name')->unique()->sort()->values();
 
         return compact('years', 'endYears', 'stages', 'leaders', 'people', 'projectTypes');
     }
@@ -153,7 +161,8 @@ class PrimaryOutputController extends Controller
     private function matchingTasks(array $row, array $filters): array
     {
         $project = $row['project'];
-        $work = $filters['work'] ?? null;
+        $task = $filters['task'] ?? null;
+        $work = $filters['work'] ?? ($task ? 'assigned' : null);
         $personName = $filters['person'] ?? null;
         $search = $filters['q'] ?? '';
         if ((isset($filters['year']) && trim((string) $project->start_year) !== (string) $filters['year'])
@@ -168,25 +177,25 @@ class PrimaryOutputController extends Controller
             $project->project_code, $project->project_name_th, $project->project_name_en, $project->pi_name, $project->project_type,
         ]), $search, true);
         $matches = [];
-        foreach ($row['steps'] as $code => $step) {
+        foreach ($row['steps'] as $key => $step) {
             if ($projectMatches && ! $personName && (! $work || ($work === 'unassigned' && ! $step['people']))) {
-                $matches[] = $code;
+                $matches[] = $key;
 
                 continue;
             }
             foreach ($step['people'] as $person) {
                 if (($personName && $personName !== $person['name'])
-                    || (! $projectMatches && ! Str::contains($person['name'], $search, true))) {
+                    || (! $projectMatches && ! Str::contains($person['name'].' '.$step['task'], $search, true))) {
                     continue;
                 }
                 $included = match ($work) {
                     null, 'assigned' => true,
                     'unassigned' => false,
-                    default => $row['phase'] !== 'cancelled' && ! $step['date']
+                    default => $row['phase'] !== 'cancelled' && $step['state'] !== 'done'
                         && $person['periods'][0]['phase'] === $work,
                 };
                 if ($included) {
-                    $matches[] = $code;
+                    $matches[] = $key;
                     break;
                 }
             }

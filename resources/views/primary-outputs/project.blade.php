@@ -27,12 +27,14 @@
         </div>
         <ol class="po-timeline" aria-label="สถานะผลงานหลัก 3 ประเภท">
             @foreach ($row['allSteps'] as $code => $step)
-                <li class="po-{{ $step['stage'] ?? $step['state'] }}">
+                <li @class([$step['notDue'] ? 'po-not-due' : 'po-'.($step['stage'] ?? $step['state']), 'po-alert' => $step['alert']])>
                     <i aria-hidden="true">{{ $step['date'] ? '✓' : $loop->iteration }}</i>
                     <b>{{ $code }}<span> · </span>{{ $step['label'] }}</b>
                     <strong>{{ $step['status'] }}</strong>
                     @if ($step['date'])
                         <small>{{ PrimaryOutputDate::format($step['date']) }}</small>
+                    @elseif ($step['timing'])
+                        <small class="po-timing">{{ $step['timing'] }}</small>
                     @endif
                     @foreach ($step['additional'] as $extra)
                         <small class="po-more">{{ $extra }}</small>
@@ -46,30 +48,50 @@
         <p class="po-caption">{{ $selfOnly ? 'แสดงเฉพาะภารกิจ FTE ของคุณ' : 'รายชื่อและช่วงงานมาจาก FTE' }} · สถานะผลงานเป็นข้อมูลระดับโครงการ</p>
         @foreach ($row['allSteps'] as $code => $step)
             <section class="po-detail">
-                <h3>{{ $step['task'] }} <small>{{ $code }} · {{ $step['label'] }}</small></h3>
-                @forelse ($step['people'] as $person)
-                    <div class="po-assignment">
-                        <span class="po-name"><svg aria-hidden="true"><use href="#po-user"/></svg>{{ $person['name'] }}</span>
-                        <div>
-                            @foreach ($person['periods'] as $period)
-                                <div class="po-interval">
-                                    <span>
-                                        @if (!$period['start'] && !$period['end'])
-                                            ยังไม่ระบุช่วงงาน
-                                        @else
-                                            {{ $period['start'] ? PrimaryOutputDate::format($period['start']) : 'ยังไม่ระบุวันเริ่ม' }} – {{ $period['end'] ? PrimaryOutputDate::format($period['end']) : 'ยังไม่ระบุวันสิ้นสุด' }}
+                <h3>{{ $code }} · {{ $step['label'] }}</h3>
+                @foreach ($step['tasks'] as $key => $activity)
+                    <div class="po-activity" data-task="{{ $key }}">
+                        <div class="po-activity-head">
+                            <h4>{{ $activity['task'] }}</h4>
+                            @if ($code === 'EA101')
+                                <div @class(['po-activity-status', 'po-'.($activity['stage'] ?? $activity['state']), 'po-alert' => $activity['alert']])>
+                                    <span class="po-state">
+                                        @if ($activity['alert'])
+                                            <svg aria-hidden="true"><use href="#po-alert"/></svg>
                                         @endif
+                                        {{ $activity['status'] }}
                                     </span>
-                                    @unless ($cancelled || !$period['start'] || !$period['end'])
-                                        <span class="po-phase po-{{ $period['phase'] }}">{{ PrimaryOutputProgress::PHASES[$period['phase']] }}</span>
-                                    @endunless
+                                    @if ($activity['timing'])
+                                        <small class="po-timing">{{ $activity['timing'] }}</small>
+                                    @endif
                                 </div>
-                            @endforeach
+                            @endif
                         </div>
+                        @forelse ($activity['people'] as $person)
+                            <div class="po-assignment">
+                                <span class="po-name"><svg aria-hidden="true"><use href="#po-user"/></svg>{{ $person['name'] }}</span>
+                                <div>
+                                    @foreach ($person['periods'] as $period)
+                                        <div class="po-interval">
+                                            <span>
+                                                @if (!$period['start'] && !$period['end'])
+                                                    ยังไม่ระบุช่วงงาน
+                                                @else
+                                                    {{ $period['start'] ? PrimaryOutputDate::format($period['start']) : 'ยังไม่ระบุวันเริ่ม' }} – {{ $period['end'] ? PrimaryOutputDate::format($period['end']) : 'ยังไม่ระบุวันสิ้นสุด' }}
+                                                @endif
+                                            </span>
+                                            @unless ($cancelled || !$period['start'] || !$period['end'])
+                                                <span class="po-phase po-{{ $period['phase'] }}">{{ PrimaryOutputProgress::PHASES[$period['phase']] }}</span>
+                                            @endunless
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @empty
+                            <p class="po-absent">{{ $selfOnly ? 'ไม่พบภารกิจของคุณ' : 'ยังไม่ระบุผู้มีส่วนร่วม' }}</p>
+                        @endforelse
                     </div>
-                @empty
-                    <p class="po-absent">{{ $selfOnly ? 'ไม่พบภารกิจของคุณ' : 'ยังไม่ระบุผู้มีส่วนร่วม' }}</p>
-                @endforelse
+                @endforeach
                 @forelse ($row['outputs'][$code] as $evidence)
                     @php $record = $evidence['record']; @endphp
                     <div class="po-evidence">
@@ -89,15 +111,12 @@
                         </span>
                     </div>
                 @empty
-                    <div class="po-evidence po-missing">
-                        <svg aria-hidden="true"><use href="#po-file"/></svg>
+                    <div @class(['po-evidence po-missing', 'po-alert' => $step['alert']])>
+                        <svg aria-hidden="true"><use href="{{ $step['alert'] ? '#po-alert' : '#po-file' }}"/></svg>
                         <span>ยังไม่พบผลงาน</span>
                     </div>
                 @endforelse
             </section>
         @endforeach
-        @if ($row['draftTarget'] && $row['allSteps']['EA101']['state'] !== 'done' && !$cancelled)
-            <p class="po-target">เป้าหมายร่างบทความแรกประมาณ <b>{{ PrimaryOutputDate::format($row['draftTarget']) }}</b> (6 เดือนหลังเผยแพร่ผลงาน EA102 ครั้งแรก) และส่งบทความภายใน 6 เดือนหลังร่างแรกเสร็จ</p>
-        @endif
     </div>
 </dialog>

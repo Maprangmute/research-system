@@ -48,6 +48,11 @@ final class PrimaryOutputProgress
         'ended' => 'สิ้นสุดภาระกิจ',
     ];
 
+    public static function taskOptions(): array
+    {
+        return array_merge(...array_values(FteRole::PRIMARY_OUTPUT_TASKS));
+    }
+
     public static function code(?string $type): ?string
     {
         if (! preg_match('/^(EA\d{3})(?!\d)/i', trim((string) $type), $match)) {
@@ -58,7 +63,7 @@ final class PrimaryOutputProgress
         return isset(self::TYPES[$code]) ? $code : null;
     }
 
-    public function summarize(Project $project, CarbonImmutable $today, array $types = self::TYPES): array
+    public function summarize(Project $project, CarbonImmutable $today, array $types = self::TYPES, ?string $taskFilter = null): array
     {
         $end = PrimaryOutputDate::parse($project->end_date);
         $stage = trim((string) $project->planning_status);
@@ -100,22 +105,25 @@ final class PrimaryOutputProgress
         // Publication is evidence for the project and type only, never for an individual's completion.
         $draftTarget = ($published['EA102'] ?? null)?->addMonthsNoOverflow(6);
         $allSteps = [];
+        $steps = [];
         foreach (self::TYPES as $code => $label) {
             $date = $published[$code] ?? null;
-            $due = $code === 'EA101' ? null : $end;
             $stageCounts = array_count_values(array_filter(array_column($outputs[$code], 'stage')));
             $stages = array_intersect_key(OutputPublication::STAGES, $stageCounts);
             $stage = $date || $cancelled ? null : array_key_first($stages);
+            $missing = ! $cancelled && empty($outputs[$code]);
+            $due = $code === 'EA101' ? null : $end;
             $state = match (true) {
                 (bool) $date => 'done',
                 $cancelled => 'cancelled',
                 ! $stage && ! empty($outputs[$code]) => 'incomplete',
-                $code === 'EA101' => 'active',
+                $code === 'EA101' && ! $due => 'active',
                 ! $due => $stage ? 'active' : 'incomplete',
                 $due < $today => 'overdue',
                 $due <= $today->addDays(30) => 'soon',
                 default => 'active',
             };
+            $notDue = $missing && $due && $due > $today;
             $status = match (true) {
                 $state === 'done' => 'เผยแพร่แล้ว',
                 $cancelled => 'ยกเลิก',
@@ -123,37 +131,104 @@ final class PrimaryOutputProgress
                 count($outputs[$code]) === 1 => $outputs[$code][0]['status'],
                 isset($recordedTypes[$code]) => 'รอตรวจวันเผยแพร่',
                 ! empty($outputs[$code]) => 'ไม่ระบุชื่อผลงาน',
-                $phase === 'open' && $due => $daysToEnd === 0 ? 'ครบกำหนดวันนี้' : 'ยังไม่ถึงกำหนด',
+                $notDue => 'ยังไม่ถึงกำหนด',
+                $due?->isSameDay($today) => 'ครบกำหนดวันนี้',
                 default => 'ยังไม่พบผลงาน',
             };
-            $task = FteRole::PRIMARY_OUTPUT_TASKS[$code];
-            $people = $assignments[$code] ?? [];
-            $unrecorded = ! $cancelled && $people && ! $stage && ! isset($recordedTypes[$code]);
+            // A missing record needs attention even when there is no publication deadline.
+            $alert = $state === 'overdue' || ($missing && ! $due);
+            $timing = match (true) {
+                $state === 'overdue' => 'เกินกำหนด '.number_format((int) $due->diffInDays($today)).' วัน',
+                $code !== 'EA101' && $missing && ! $due => 'ยังไม่ระบุวันสิ้นสุดโครงการ',
+                default => null,
+            };
             $additional = [];
             foreach ($stages as $key => $name) {
                 if (! $cancelled && $key !== $stage) {
                     $additional[] = $name.'อีก '.$stageCounts[$key].' รายการ';
                 }
             }
-            $allSteps[$code] = compact('label', 'date', 'due', 'state', 'status', 'task', 'people', 'unrecorded', 'stage', 'stageCounts', 'additional');
+            // The timeline and publication counts are per EA code, while the table is per task.
+            $output = compact('code', 'label', 'date', 'due', 'notDue', 'state', 'status', 'alert', 'timing', 'stage', 'stageCounts', 'additional');
+            $allSteps[$code] = $output;
+            foreach (FteRole::PRIMARY_OUTPUT_TASKS[$code] as $key => $task) {
+                $people = $assignments[$key] ?? [];
+                $unrecorded = ! $cancelled && $people && ! $stage && ! isset($recordedTypes[$code]);
+                $step = $output + compact('task', 'people', 'unrecorded');
+                if ($key === 'manuscript') {
+                    $step = $this->manuscript($step, $today, $draftTarget, $missing);
+                } elseif ($key === 'submit_journal' && ($missing || $stage === 'planning')) {
+                    $step = $this->submissionPlan($step, $today);
+                }
+                $allSteps[$code]['tasks'][$key] = $step;
+                if (isset($types[$code]) && ($taskFilter === null || $key === $taskFilter)) {
+                    $steps[$key] = $step;
+                }
+            }
         }
-        // The detail dialog retains the project timeline. Only selected types drive the table and totals.
-        $steps = array_intersect_key($allSteps, $types);
         $outstanding = array_intersect(array_keys(self::STATUSES), array_column($steps, 'state'));
-        $status = $cancelled ? 'cancelled' : (reset($outstanding) ?: 'complete');
+        $status = $cancelled ? 'cancelled' : (reset($outstanding) ?: ($complete === count($types) ? 'complete' : 'active'));
 
-        return compact('project', 'outputs', 'steps', 'allSteps', 'end', 'endYear', 'daysToEnd', 'phase', 'draftTarget', 'recorded', 'complete', 'status');
+        return compact('project', 'outputs', 'steps', 'allSteps', 'end', 'endYear', 'daysToEnd', 'phase', 'recorded', 'complete', 'status');
+    }
+
+    private function manuscript(array $step, CarbonImmutable $today, ?CarbonImmutable $draftTarget, bool $missing): array
+    {
+        $step['additional'] = [];
+        // Submission confirms a manuscript exists, but gives no actual draft completion date.
+        if ($step['date'] || in_array($step['stage'], ['submitted', 'review', 'awaiting'], true)) {
+            $step['status'] = 'มีต้นฉบับแล้ว';
+            $step['state'] = 'done';
+            $step['stage'] = null;
+            $step['date'] = null;
+        } elseif ($missing || $step['stage'] === 'planning') {
+            $step['timing'] = match (true) {
+                ! $draftTarget => $missing ? 'รอการเผยแพร่รายงานฉบับสมบูรณ์' : null,
+                $draftTarget < $today => 'เลยเป้าร่างแรก '.number_format((int) $draftTarget->diffInDays($today)).' วัน',
+                $draftTarget->isSameDay($today) => 'ถึงเป้าร่างแรกวันนี้',
+                default => 'เป้าร่างแรก '.PrimaryOutputDate::format($draftTarget),
+            };
+        }
+
+        return $step;
+    }
+
+    private function submissionPlan(array $step, CarbonImmutable $today): array
+    {
+        // FTE dates describe the submission plan only. They cannot establish that a paper was sent.
+        $due = collect($step['people'])->pluck('periods')->flatten(1)
+            ->filter(fn ($period) => $period['end'] && (! $period['start'] || $period['end'] >= $period['start']))
+            ->max('end');
+        $step['due'] = $due;
+        $step['stage'] = null;
+        $step['state'] = match (true) {
+            ! $due => 'active',
+            $due < $today => 'overdue',
+            $due <= $today->addDays(30) => 'soon',
+            default => 'active',
+        };
+        $overdue = $step['state'] === 'overdue';
+        $step['alert'] = ! $due || $overdue;
+        $step['status'] = $step['alert'] ? 'ยังไม่พบข้อมูลการส่ง' : 'มีแผนส่งวารสาร';
+        $step['timing'] = match (true) {
+            ! $due => $step['people'] ? 'ตรวจสอบวันส่งตามแผน' : null,
+            $overdue => 'เลยกำหนดส่งตามแผน '.number_format((int) $due->diffInDays($today)).' วัน',
+            $due->isSameDay($today) => 'กำหนดส่งวารสารวันนี้',
+            default => 'แผนส่งวารสาร '.PrimaryOutputDate::format($due),
+        };
+
+        return $step;
     }
 
     private function assignments(Project $project, CarbonImmutable $today): array
     {
         $normalize = static fn ($value) => strtolower(preg_replace('/\s+/u', '', (string) $value));
-        $codes = array_flip(array_map($normalize, FteRole::PRIMARY_OUTPUT_TASKS));
+        $tasks = array_flip(array_map($normalize, self::taskOptions()));
         $grouped = [];
         foreach ($project->fteRoles as $role) {
-            $code = $codes[$normalize($role->task_detail)] ?? null;
+            $task = $tasks[$normalize($role->task_detail)] ?? null;
             $name = trim((string) $role->name);
-            if (! $code || $name === '') {
+            if (! $task || $name === '') {
                 continue;
             }
             $start = PrimaryOutputDate::parse($role->start_date);
@@ -165,18 +240,18 @@ final class PrimaryOutputProgress
                 default => 'current',
             };
             $period = $start?->toDateString().'/'.$end?->toDateString();
-            $grouped[$code][$name][$period] = compact('start', 'end', 'phase');
+            $grouped[$task][$name][$period] = compact('start', 'end', 'phase');
         }
 
         $assignments = [];
-        foreach ($grouped as $code => $people) {
+        foreach ($grouped as $task => $people) {
             foreach ($people as $name => $periods) {
                 // Show today's interval first, then the nearest upcoming or most recent past interval.
                 $periods = collect($periods)->sortBy(fn ($period) => [
                     array_search($period['phase'], array_keys(self::PHASES), true),
                     $period['phase'] === 'ended' ? -$period['end']->timestamp : $period['start']?->timestamp,
                 ])->values()->all();
-                $assignments[$code][] = ['name' => (string) $name, 'periods' => $periods];
+                $assignments[$task][] = ['name' => (string) $name, 'periods' => $periods];
             }
         }
 

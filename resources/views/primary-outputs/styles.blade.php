@@ -36,7 +36,7 @@
     .po-head { margin-bottom:21px }
     .po-actions { gap:10px }
     .po .po-error { background:#fff1f1; color:#9f2032; border:1px solid #fecaca; margin-bottom:14px; border-radius:10px; padding:12px 16px }
-    .po-overdue { --tone:#bd3242; --tint:#ffedf0 }
+    .po-not-due { --tone:#5f6875; --tint:#f3f4f6 }
     .po-soon { --tone:#a25704; --tint:#fff3d9 }
     .po-incomplete { --tone:#7355a6; --tint:#f4effd }
     .po-active { --tone:#1d66a2; --tint:#eaf5ff }
@@ -47,6 +47,7 @@
     .po .po-more { color:#066382; font-weight:600 }
     .po-done { --tone:#047960; --tint:#e2f7ef }
     .po-cancelled { --tone:#63768b; --tint:#eff3f8 }
+    .po-alert { --tone:#bd3242; --tint:#ffedf0 }
     .po-project-open { color:#145dab; background:#e3f0ff }
     .po-project-past { color:#a3500c; background:#fff1d9 }
     .po-project-undated { color:#475569; background:#e7edf5 }
@@ -83,7 +84,7 @@
     .po-extra summary::-webkit-details-marker { display:none }
     .po-extra summary svg { width:14px }
     .po-extra[open] summary svg { transform:rotate(90deg) }
-    .po-extra .po-filter-grid { grid-template-columns:.62fr .88fr 1.1fr 1.1fr 1.3fr; padding-top:6px; margin-bottom:7px }
+    .po-extra .po-filter-grid { grid-template-columns:.7fr .9fr 1fr 1fr 1.1fr 1.3fr; padding-top:6px; margin-bottom:7px }
     .po-feedback:not(.po-error) { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%) }
     #po-results { position:relative; scroll-margin-top:calc(var(--po-nav-height, 0px) + 8px) }
     #po-results:has(.po-pagination) { min-height:calc(100svh - var(--po-nav-height, 0px)) }
@@ -133,9 +134,9 @@
     .po-unknown { color:#94521a }
     .po-state { font-size:13px; gap:5px; font-weight:600; color:var(--tone) }
     .po-state svg { width:15px; height:15px }
-    .po-output .po-state { border-radius:7px; padding:3px 8px; background:var(--tint) }
+    .po-output .po-state, .po-activity-status .po-state { border-radius:7px; padding:3px 8px; background:var(--tint) }
     .po-output small { margin-top:4px; padding-left:5px }
-    .po-output.po-overdue small { color:var(--tone) }
+    .po-alert .po-timing { color:var(--tone) }
     .po-pagination { border-top:1px solid var(--line); padding:18px 20px }
     .po-empty { text-align:center; padding:60px 12px; border-top:1px solid var(--line) }
     .po-empty svg { width:30px; height:30px; margin:auto; color:var(--muted) }
@@ -162,7 +163,11 @@
     .po-detail { padding:13px 16px; font-size:13px; border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere }
     .po-detail + .po-detail { margin-top:12px }
     .po-detail h3 { font-size:15px; margin-bottom:6px }
-    .po-detail h3 small { display:inline-block; margin-left:5px; font-weight:400 }
+    .po-activity + .po-activity { border-top:1px dashed var(--line); margin-top:9px; padding-top:10px }
+    .po-activity-head, .po-activity-status { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px }
+    .po-activity-head { justify-content:space-between; margin-bottom:4px }
+    .po-activity-head h4 { font-size:14px; font-weight:600; margin:0 }
+    .po-activity-status .po-state { font-size:12px }
     .po-assignment { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:10px; padding-block:5px }
     .po-assignment .po-name { align-self:start }
     .po-interval { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; column-gap:8px; color:var(--muted) }
@@ -172,7 +177,7 @@
     .po-proof { text-align:right; color:var(--tone); font-weight:600 }
     .po-proof small { font-weight:400 }
     .po-missing { color:var(--muted); border:1px dashed var(--line); background:#f8fafc }
-    .po .po-target { margin:14px 0 0; padding:10px 14px; border-radius:9px; color:#24538b; background:#eff6ff }
+    .po-missing.po-alert { color:var(--tone); background:var(--tint); border-color:#f6c5cc }
     .po-guide { width:min(650px,96vw) }
     .po-guide ol { padding-left:22px; list-style:decimal }
     .po-guide ul { padding-left:22px; list-style:disc }
@@ -187,7 +192,7 @@
     }
     @media(max-width:1279px) {
         .po-filters { padding-inline:15px }
-        .po-filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+        .po-filter-grid, .po-extra .po-filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
         .po .po-filters :is(input,select) { font-size:13px }
         .po-table :is(th,td) { padding-inline:9px }
         .po-table .po-project { padding-inline:14px }
@@ -196,7 +201,6 @@
     }
     @media(max-width:1023px) {
         .po-filter-grid, .po-extra .po-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
-        .po-extra .po-filter-grid > label:last-child { grid-column:1/-1 }
         .po-options { left:auto; right:0 }
         .po-head { flex-wrap:wrap; gap:10px; margin-bottom:14px }
         .po-table, .po-table tbody { display:block }
